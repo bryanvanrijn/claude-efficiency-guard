@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+metrics/
+handover/
+efficiency-backups/
+manifest.json
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*-snapshot.json
+*-report.md

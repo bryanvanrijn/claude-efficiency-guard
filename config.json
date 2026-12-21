@@ -1,0 +1,7 @@
+{
+  "context_warning_percent": 75,
+  "agent_warning_count": 4,
+  "max_notices_per_session": 6,
+  "retention_days": 30,
+  "auto_handover": true
+}
