@@ -21,18 +21,18 @@ def boundary(prompt):
 
 
 def handover_instruction(path, reason):
-    return (f'Efficiency Guard — automatische inhoudelijke overdracht ({reason}). '
-            f'Schrijf of actualiseer op het eerstvolgende veilige werkmoment dit bestand met Write/Edit: {path}. '
-            'Gebruik de huidige sessiekennis: doel en project/branch/revisie indien bekend; concrete wijzigingen en bestanden; '
-            'tests met opdracht, resultaat en geteste revisie; open werk, onzekerheden/risico’s en eerstvolgende stap. '
-            'Onderscheid zelf uitgevoerde verificatie van uitspraken uit bronnen; noem repo, branch en revisie onbekend als ze niet zijn vastgesteld. '
-            'Behoud bij een taakgrens de vorige taak als afzonderlijke sectie; actualiseer bij dezelfde taak alleen die taaksectie. '
-            'Markeer onbekende gegevens, controleer de overdracht op juistheid en volledigheid en neem geen geheimen op. '
-            'Meld na gecontroleerd opslaan kort in de chat: Efficiency Guard — handover bijgewerkt, met het bestandspad. '
-            'Een overdracht is geen bewijs van afronding. Onderbreek geen kritieke stap, sla geen noodzakelijke tests of reviews over '
-            'en werk daarna verder aan de gebruikersopdracht. Gebruik geen extra agent of aparte LLM-aanroep voor de overdracht. '
-            'Voer nooit /clear of /compact uit en stel ze niet voor zolang noodzakelijk werk loopt. '
-            'Respecteer schrijfmachtigingen; bij geweigerde toegang geef je de overdracht kort in de chat, zonder herhaalde pogingen.')
+    return (f'Efficiency Guard - automatic task handover ({reason}). '
+            f'At the next safe point, write or update this file using Write/Edit: {path}. '
+            'Use current session knowledge: goal and project/branch/revision if known; concrete changes and files; '
+            'tests with command, result and tested revision; open work, uncertainties/risks and next step. '
+            'Distinguish verification you performed from source claims; mark repository, branch and revision unknown unless established. '
+            'At a task boundary, retain the previous task as a separate section; for the same task, update only its section. '
+            'Mark unknown information, check accuracy and completeness, and do not include secrets. '
+            'After checking and saving, briefly report in chat: Efficiency Guard - handover updated, including the file path. '
+            'A handover is not proof of completion. Do not interrupt a critical step or skip necessary tests or reviews; '
+            'then continue the user task. Do not use another agent or a separate model call for the handover. '
+            'Never execute /clear or /compact, or suggest them while necessary work is ongoing. '
+            'Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts.')
 
 
 def key(value):
@@ -111,28 +111,28 @@ def handle(data, base=BASE, status=False):
             tool = data.get('tool_name', '')
             inp = data.get('tool_input') or {}
             if event == 'SessionStart':
-                notice = 'Efficiency Guard actief: adviezen zijn vrijblijvend; verplichte controles blijven gelden. '
+                notice = 'Efficiency Guard active: advice is optional; required checks still apply. '
                 if data.get('source', 'startup') in ('startup', 'clear'):
-                    notice += 'Meld eenmaal kort in je eerste antwoord van deze sessie: **Claude Efficiency Guard actief.** '
+                    notice += 'Briefly state once in the first response of this session: **Claude Efficiency Guard active.** '
                 if cfg['auto_handover']:
                     base.joinpath('handover').mkdir(parents=True, exist_ok=True)
-                    notice += ('Bereid zonder handmatige skillactivatie een inhoudelijke overdracht voor bij een duidelijke inhoudelijke taakgrens '
-                               '(vorige taak afgerond of expliciet geparkeerd, volgende opdracht gaat over ander werk). '
-                               'Beoordeel dit vanuit het gesprek; bij twijfel blijf je de huidige taak volgen. '
-                               + 'Alleen zodra zo’n grens of een later contextsignaal optreedt, geldt: '
-                               + handover_instruction(handover, 'duidelijke taakgrens of contextsignaal'))
+                    notice += ('Prepare a substantive handover automatically at a clear task boundary without requiring manual skill activation '
+                               '(previous task completed or explicitly parked, next request concerns different work). '
+                               'Assess this from the conversation; when uncertain, continue the current task. '
+                               + 'Only when such a boundary or a later context signal occurs, apply the following: '
+                               + handover_instruction(handover, 'clear task boundary or context signal'))
                 else:
-                    notice += 'Automatische handovers zijn uitgeschakeld in config.json; maak ze uitsluitend op expliciet verzoek.'
+                    notice += 'Automatic handovers are disabled in config.json; create them only when explicitly requested.'
             elif event == 'UserPromptSubmit':
                 if cfg['auto_handover']:
                     if boundary(data.get('prompt', '')):
-                        notice = handover_instruction(handover, 'expliciete taakgrens')
+                        notice = handover_instruction(handover, 'explicit task boundary')
                         handover_notice = True
                     else:
                         # Short model-side semantic check; no additional model call or transcript scan.
-                        notice = (f'Beoordeel of deze prompt een duidelijke inhoudelijke taakgrens is. Alleen dan: actualiseer de inhoudelijke '
-                                  f'handover in {handover} volgens de Guard-afspraken. Bij twijfel geen taak afbreken; '
-                                  'behoud tests, open werk en onzekerheden. Nooit zelf context wissen.')
+                        notice = (f'Assess whether this prompt marks a clear task boundary. Only then update the substantive '
+                                  f'handover at {handover} following the Guard instructions. When uncertain, do not abandon the task; '
+                                  'preserve tests, open work and uncertainties. Never clear context yourself.')
             elif event == 'PreToolUse':
                 if tool in ('Write', 'Edit') and inp.get('file_path'):
                     if Path(inp['file_path']).resolve() == handover:
@@ -140,14 +140,14 @@ def handle(data, base=BASE, status=False):
                 if tool == 'Read':
                     name, sig = fingerprint(inp)
                     if name and ps['reads'].get(name) == sig:
-                        notice = 'Deze leesrange is eerder gelezen en bestandsmetadata is gelijk. Overweeg eerder resultaat; metadata bewijst niet dat inhoud onveranderd is. Opnieuw lezen blijft toegestaan.'
+                        notice = 'This range was read earlier and file metadata is unchanged. Consider reusing the earlier result; metadata does not prove the content is unchanged. Reading again remains allowed.'
                 elif tool in ('Agent', 'Task'):
                     if ps['agents'] >= cfg['agent_warning_count']:
-                        notice = 'Meerdere agents gebruikt: zet alleen nog een agent in met een concrete zelfstandige taak en verwachte tijdwinst. Bestaande projecteisen blijven gelden.'
+                        notice = 'Several agents have been used: use another only for a concrete independent task with expected time savings. Existing project requirements still apply.'
                 elif tool in ('Bash', 'PowerShell'):
                     command = inp.get('command', '')
                     if command and key(command) in ps['commands']:
-                        notice = 'Deze shellopdracht is eerder uitgevoerd. Controleer eerdere uitkomst en gewijzigde invoer voordat je herhaalt. Dit bewijst geen testresultaat; verplichte controles en noodzakelijke herhaling blijven vereist.'
+                        notice = 'This shell command was executed earlier. Check its previous result and changed inputs before repeating it. This does not prove a test result; required checks and necessary reruns still apply.'
             elif event == 'PostToolUse':
                 if tool in ('Write', 'Edit') and inp.get('file_path'):
                     if Path(inp['file_path']).resolve() == handover and handover.is_file():
@@ -185,15 +185,15 @@ def handle(data, base=BASE, status=False):
                     and not data.get('background_tasks') and not ps.get('handover_stop_retry_used')
                     and ps.get('handover_requested_at', 0) > max(ps.get('handover_write_observed_at', 0),
                                                                ps.get('handover_write_attempted_at', 0))):
-                notice = handover_instruction(handover, 'eerder aangevraagde overdracht nog niet geschreven')
+                notice = handover_instruction(handover, 'previously requested handover has not been written')
                 handover_notice = True
                 stop_continue = True
                 ps['handover_stop_retry_used'] = True
             if event in ('PreCompact', 'SessionEnd', 'Stop'):
-                snapshot = {'warning': 'Mechanisch overzicht; geen inhoudelijke handover of bewijs van voltooiing.',
+                snapshot = {'warning': 'Mechanical snapshot; not a substantive handover or proof of completion.',
                             'counts': state['counts'], 'usage': state['usage'], 'updated': time.time()}
                 atomic(metrics / (ident + '-snapshot.json'), json.dumps(snapshot, indent=2))
-                report = '# Efficiency Guard sessierapport\n\n' + json.dumps(snapshot, indent=2) + '\n\nAdviezen gegeven: ' + str(len(state['notices'])) + '\nGeen gemeten tokenbesparing; geen volledige dekking van subagents of externe bestandswijzigingen.\n'
+                report = '# Efficiency Guard session report\n\n' + json.dumps(snapshot, indent=2) + '\n\nNotices issued: ' + str(len(state['notices'])) + '\nNo measured token savings; coverage of subagents and external file changes is incomplete.\n'
                 atomic(metrics / (ident + '-report.md'), report)
         token = key(event + notice)
         semantic_check = event == 'UserPromptSubmit' and cfg['auto_handover'] and not handover_notice
@@ -209,11 +209,11 @@ def handle(data, base=BASE, status=False):
     if status:
         u = state['usage']
         pct = u.get('context_window', {}).get('used_percentage')
-        parts = ['Efficiency Guard', 'context: ' + (str(pct) + '%' if pct is not None else 'onbekend')]
-        for label, field in [('5u', 'five_hour'), ('7d', 'seven_day')]:
+        parts = ['Efficiency Guard', 'context: ' + (str(pct) + '%' if pct is not None else 'unknown')]
+        for label, field in [('5h', 'five_hour'), ('7d', 'seven_day')]:
             val = u.get('rate_limits', {}).get(field, {}).get('used_percentage')
             if val is not None:
-                parts.append(f'{label}: {val}% gebruikt')
+                parts.append(f'{label}: {val}% used')
         return ' | '.join(parts)
     if emit:
         if stop_continue:
@@ -236,7 +236,7 @@ def main():
             print(result)
     except Exception:
         # Advisory failure must not block work; no payloads/secrets in error logs.
-        print('Efficiency Guard: lokale meting niet beschikbaar.', file=sys.stderr)
+        print('Efficiency Guard: local measurements unavailable.', file=sys.stderr)
 
 
 if __name__ == '__main__':

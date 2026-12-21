@@ -11,7 +11,7 @@ from guard import atomic
 SOURCE = Path(__file__).resolve().parent
 START = '<!-- Claude Efficiency Guard: begin -->'
 END = '<!-- Claude Efficiency Guard: end -->'
-BLOCK = START + '\nEfficiency Guard: meld eenmaal in het eerste antwoord van een nieuwe sessie: **Claude Efficiency Guard actief.** Meld na gecontroleerd opslaan van een handover kort het bestandspad. Bereid automatisch een inhoudelijke handover voor bij een duidelijke taakgrens (vorige taak afgerond of expliciet geparkeerd, nieuw ander werk) of een contextsignaal van de hooks. Gebruik het door de hook opgegeven sessie- en projectgebonden bestand. Leg doel, wijzigingen/bestanden, testopdrachten en uitkomsten, open werk, onzekerheden en volgende stap vast; controleer op juistheid en volledigheid. Bij twijfel geen taak afbreken. Onderbreek geen kritieke stap en sla nooit noodzakelijke tests, securitycontroles of reviews over. Werk daarna verder aan de opdracht. Gebruik bestaande sessiekennis, geen extra agents of aparte LLM-aanroepen. Een handover bewijst geen voltooiing. Wis nooit zelf context en voer geen /clear of /compact uit. Respecteer schrijfmachtigingen; bij geweigerde toegang geef je de overdracht kort in de chat zonder herhaalde pogingen. Gebruik /claude-efficiency-guard optioneel voor uitgebreidere begeleiding.\n' + END
+BLOCK = START + '\nEfficiency Guard: state once in the first response of a new session: **Claude Efficiency Guard active.** After checking and saving a handover, briefly report its file path. Prepare a substantive handover automatically at a clear task boundary (previous task completed or explicitly parked, new different work) or a context signal from the hooks. Use the session- and project-specific file path supplied by the hook. Record the goal, changes/files, test commands and results, open work, uncertainties and next step; check accuracy and completeness. When uncertain, do not abandon the task. Do not interrupt critical steps or skip necessary tests, security checks or reviews. Then continue the task. Use existing session knowledge, without additional agents or separate model calls. A handover does not prove completion. Never clear context yourself or execute /clear or /compact. Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts. Use /claude-efficiency-guard optionally for further guidance.\n' + END
 
 
 def digest(p):
@@ -26,18 +26,18 @@ def install(root, status=False):
     dest = root / 'efficiency'
     skill = root / 'skills' / 'claude-efficiency-guard'
     if dest.exists() or skill.exists():
-        raise ValueError('Installatiemap bestaat al. Verwijder eerst via uninstall.ps1; bewaar aangepaste bestanden.')
+        raise ValueError('Installation directory already exists. Uninstall using uninstall.ps1 first; keep modified files.')
     settings_path = root / 'settings.json'
     settings = load(settings_path)
     hooks = settings.setdefault('hooks', {})
     if not isinstance(hooks, dict):
-        raise ValueError('settings.hooks is geen object')
+        raise ValueError('settings.hooks is not an object')
     if status and 'statusLine' in settings:
-        raise ValueError('Bestaande statusLine blijft behouden. Installeer zonder -EnableStatusLine.')
+        raise ValueError('Existing statusLine will be preserved. Install without -EnableStatusLine.')
     claude = root / 'CLAUDE.md'
     original = claude.read_text(encoding='utf-8-sig') if claude.exists() else ''
     if START in original or END in original:
-        raise ValueError('Bestaande Efficiency Guard-instructiemarkering gevonden; controleer handmatig.')
+        raise ValueError('Existing Efficiency Guard instruction marker found; inspect it manually.')
     # Quoted POSIX shell command, compatible with Claude Code on Windows/Git Bash.
     import shlex
     cmd = shlex.quote(Path(sys.executable).as_posix()) + ' ' + shlex.quote((dest / 'guard.py').as_posix())
@@ -49,7 +49,7 @@ def install(root, status=False):
             entry['matcher'] = 'Read|Write|Edit|NotebookEdit|Bash|PowerShell|Agent|Task'
         current = hooks.setdefault(event, [])
         if not isinstance(current, list):
-            raise ValueError('Hookgroep is geen lijst: ' + event)
+            raise ValueError('Hook group is not a list: ' + event)
         current.append(entry)
         entries[event] = entry
     if status:
@@ -85,7 +85,7 @@ def install(root, status=False):
             if p.exists() and p.resolve().is_relative_to(root.resolve()):
                 shutil.rmtree(p)
         raise
-    print('Geinstalleerd in ' + str(root) + '\nBackup: ' + str(backup))
+    print('Installed in ' + str(root) + '\nBackup: ' + str(backup))
 
 
 def uninstall(root):
@@ -93,7 +93,7 @@ def uninstall(root):
     manifest_path = dest / 'manifest.json'
     manifest = load(manifest_path)
     if not manifest:
-        raise ValueError('Geen installatiemanifest; niets gewijzigd.')
+        raise ValueError('No installation manifest; nothing changed.')
     settings_path = root / 'settings.json'
     settings = load(settings_path)
     for event, entry in manifest['entries'].items():
@@ -113,13 +113,13 @@ def uninstall(root):
     for rel, expected in manifest['hashes'].items():
         p = root / rel
         if not p.resolve().is_relative_to(root.resolve()):
-            raise ValueError('Ongeldig manifestpad')
+            raise ValueError('Invalid manifest path')
         if p.is_file() and digest(p) == expected:
             p.unlink()
         elif p.exists():
-            print('Behouden (aangepast): ' + str(p))
+            print('Preserved (modified): ' + str(p))
     manifest_path.unlink()
-    print('Hooks en ongewijzigde pakketbestanden verwijderd. Metrics, handovers, backups en gewijzigde bestanden blijven behouden.')
+    print('Hooks and unchanged package files removed. Metrics, handovers, backups and modified files are preserved.')
 
 
 if __name__ == '__main__':

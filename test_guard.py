@@ -40,7 +40,7 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(guard.handle(d, self.base), '')
         guard.handle(self.event('PostToolUse', tool_name='Bash', tool_input=d['tool_input']), self.base)
         result = guard.handle(d, self.base)
-        self.assertIn('geen testresultaat', result)
+        self.assertIn('does not prove a test result', result)
         self.assertNotIn('permissionDecision', result)
 
     def test_sessions_isolated_and_concurrent(self):
@@ -58,7 +58,7 @@ class GuardTests(unittest.TestCase):
         guard.handle(self.event('SessionEnd'), self.base)
         snap = json.loads(next((self.base / 'metrics').glob('*-snapshot.json')).read_text())
         self.assertEqual(snap['usage']['context_window']['total_input_tokens'], 100)
-        self.assertIn('onbekend', guard.handle({'session_id': 'b'}, self.base, status=True))
+        self.assertIn('unknown', guard.handle({'session_id': 'b'}, self.base, status=True))
 
     def test_invalid_input_fails_open(self):
         p = subprocess.run([sys.executable, str(Path(guard.__file__))], input='invalid', capture_output=True, text=True)
@@ -111,11 +111,11 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(guard.handle(self.event('PostToolUse'), self.base), '')
 
     def test_boundary_and_ordinary_prompt_routing(self):
-        self.assertTrue(guard.boundary('Volgende taak: facturatie'))
+        self.assertTrue(guard.boundary('Next task: billing'))
         self.assertTrue(guard.boundary('[nieuwe-taak] Facturatie'))
-        self.assertFalse(guard.boundary('Hoe werkt een volgende taak?'))
-        explicit = json.loads(guard.handle(self.event('UserPromptSubmit', prompt='Volgende taak: facturatie'), self.base))
-        ordinary = json.loads(guard.handle(self.event('UserPromptSubmit', prompt='Kun je de test nog nakijken?'), self.base))
+        self.assertFalse(guard.boundary('How does a next task work?'))
+        explicit = json.loads(guard.handle(self.event('UserPromptSubmit', prompt='Next task: billing'), self.base))
+        ordinary = json.loads(guard.handle(self.event('UserPromptSubmit', prompt='Can you review the test again?'), self.base))
         self.assertNotIn('decision', explicit)
         self.assertNotIn('decision', ordinary)
         self.assertTrue((self.base / 'handover').is_dir())
@@ -125,7 +125,7 @@ class GuardTests(unittest.TestCase):
         (self.base / 'config.json').write_text('{"auto_handover":false}')
         self.usage(80)
         for event in ('PostToolUse', 'Stop', 'UserPromptSubmit'):
-            self.assertEqual(guard.handle(self.event(event, prompt='Volgende taak: facturatie'), self.base), '')
+            self.assertEqual(guard.handle(self.event(event, prompt='Next task: billing'), self.base), '')
 
     def test_write_attempt_prevents_permission_retry(self):
         self.usage(80)
@@ -141,7 +141,7 @@ class InstallTests(unittest.TestCase):
             root = Path(temp)
             settings = {'permissions': {'deny': ['Read(.env)']}, 'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'user-hook'}]}]}, 'statusLine': {'type': 'command', 'command': 'user-status'}}
             (root / 'settings.json').write_text(json.dumps(settings))
-            (root / 'CLAUDE.md').write_text('Mijn instructies\n')
+            (root / 'CLAUDE.md').write_text('My instructions\n')
             setup_guard.install(root)
             changed = setup_guard.load(root / 'settings.json')
             changed['later'] = True
@@ -155,7 +155,7 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(after['statusLine'], settings['statusLine'])
             self.assertTrue(after['later'])
             self.assertTrue((root / 'efficiency' / 'config.json').exists())
-            self.assertIn('Mijn instructies', (root / 'CLAUDE.md').read_text())
+            self.assertIn('My instructions', (root / 'CLAUDE.md').read_text())
             self.assertNotIn(setup_guard.START, (root / 'CLAUDE.md').read_text())
 
     def test_status_collision_no_mutations(self):

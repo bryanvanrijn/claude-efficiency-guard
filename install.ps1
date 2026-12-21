@@ -7,4 +7,4 @@ $ErrorActionPreference = 'Stop'
 $setupArgs = @((Join-Path $PSScriptRoot 'setup_guard.py'), 'install', '--claude-home', $ClaudeHome)
 if ($EnableStatusLine) { $setupArgs += '--status' }
 & $Python @setupArgs
-if ($LASTEXITCODE -ne 0) { throw 'Installatie mislukt; zie bovenstaande foutmelding.' }
+if ($LASTEXITCODE -ne 0) { throw 'Installation failed; see the error above.' }

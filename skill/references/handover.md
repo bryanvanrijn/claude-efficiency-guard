@@ -1,15 +1,15 @@
-# Inhoudelijke overdracht
+# Substantive handover
 
-Schrijf vóór een geadviseerde /clear een compacte, zelfstandig begrijpelijke overdracht:
+Before recommending /clear, write a concise, self-contained handover:
 
-1. Projectpad, sessie, doel en actuele branch/revisie indien bekend.
-2. Afgeronde wijzigingen en betrokken bestanden.
-3. Uitgevoerde verificatie met exacte opdrachten, uitkomsten en relevante wijzigingen sindsdien.
-4. Open taken, risico's, blokkades en concrete eerstvolgende stap.
-5. Relevante ADR-, issue- en PR-verwijzingen, zonder vertrouwelijke payloads.
+1. Project path, session, goal and current branch/revision if known.
+2. Completed changes and affected files.
+3. Verification performed, with exact commands, results and relevant changes since those checks.
+4. Open tasks, risks, blockers and a concrete next step.
+5. Relevant ADR, issue and PR references, without confidential payloads.
 
-Onderscheid zelf uitgevoerde verificatie van uitspraken uit aangeleverde bronnen. Noem repository, branch en revisie onbekend als ze niet daadwerkelijk zijn vastgesteld. Schrijf niet dat bronbeweringen zelfstandig getest of bevestigd zijn.
+Distinguish verification you performed from claims in supplied sources. Mark repository, branch and revision unknown unless actually established. Do not describe source claims as independently tested or confirmed.
 
-Markeer onbekende of onbevestigde zaken expliciet. Lees geen volledige transcripties om dit document te produceren: gebruik de actuele werksessie. Gebruik exact het hookpad met project- en sessiehashes. Vermeld het leesbare projectpad en de sessie in het document. Bewaar bij een taakgrens de eerdere taak als afzonderlijke sectie, zodat een volgende actualisatie deze overdracht niet uitwist. Gebruik voor dezelfde taak de bestaande sectie. Controleer inhoud en volledigheid voor je “bewaard” meldt; alleen een bestaand bestand is geen kwaliteitscontrole.
+Explicitly mark unknown or unconfirmed information. Use the current session rather than reading entire transcripts. Use the exact hook path containing project and session hashes. Include the readable project path and session in the document. At a task boundary, retain the previous task as a separate section so a later update does not erase it. Update the existing section for the same task. Check content and completeness before reporting it as saved; file existence alone is not a quality check.
 
-Schrijf op een veilig werkmoment en behoud verplichte verificatie en open werk. Laad na een door de gebruiker uitgevoerde /clear alleen de overdracht voor de juiste taak en valideer de actuele werkboom voordat je verdergaat. Voer geen gitmutaties, /clear of /compact uit om de overdracht te maken. Respecteer een uitgeschakelde auto_handover en directe gebruikersinstructies die afwijken van de standaardwerkwijze.
+Write at a safe point and preserve required verification and open work. After a user-initiated /clear, load only the handover for the correct task and validate the current working tree before continuing. Do not perform git mutations or execute /clear or /compact to create the handover. Honor disabled auto_handover and direct user instructions that override the default workflow.

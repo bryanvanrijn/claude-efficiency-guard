@@ -1,65 +1,115 @@
 # Claude Efficiency Guard 0.2.0
 
-In het eerste antwoord van een nieuwe Claude-sessie verschijnt eenmaal **Claude Efficiency Guard actief.** Na gecontroleerd opslaan meldt Claude kort het pad van de handover. De statusregel blijft daarnaast zichtbaar.
+Global efficiency monitoring and automatic task handovers for Claude Code on Windows. The first response in a new session displays **Claude Efficiency Guard active.** After checking and saving a handover, Claude briefly reports its file path.
 
-Globale, lokale efficiencytoolkit voor Claude Code op Windows 11 met PowerShell en Python 3.10+. Geen extra Python-pakketten, LLM-aanroepen of externe telemetrie.
+## Requirements
 
-## Installeren
+- Windows 11 with PowerShell.
+- Claude Code installed and signed in; integration checked with version 2.1.280.
+- Python 3.10 or later, available as `python`.
+- Git for Windows, including Git Bash for command hooks.
 
-Sluit actieve Claude Code-sessies voor configuratiewijzigingen. Open PowerShell in deze pakketmap:
+No additional Python packages, external telemetry or separate model calls for detection are required. Writing a handover uses the normal model turn and may require one additional work round.
+
+## Installation
+
+Close active Claude Code sessions, extract the release ZIP, and open PowerShell in the folder containing `install.ps1`. Keep this package folder for future uninstallation. Choose **one** installation command:
 
 ```powershell
-.\install.ps1
-# Optioneel: echte context- en gebruiksgegevens via een eigen statusregel:
+# Add context monitoring and a status line if you do not already have one:
 .\install.ps1 -EnableStatusLine
-# Verwijderen vanuit de oorspronkelijke pakketmap:
+```
+
+```powershell
+# Preserve an existing status line:
+.\install.ps1
+```
+
+The installer refuses to overwrite an existing installation or status line. Without the integrated Guard status line, context measurements remain unavailable; automatic guidance at clear task boundaries remains available.
+
+Use `-Python 'C:\path\python.exe'` to select an interpreter that will remain available after installation. Use `-ClaudeHome 'D:\path\to\.claude'` for a custom Claude configuration directory or a trial installation; pass the same directory when uninstalling. A normal installation in your user profile does not require administrator privileges. Permissions and sandbox settings are not changed.
+
+If PowerShell blocks the local installer solely because of its execution policy, run it once without changing the permanent policy:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -EnableStatusLine
+```
+
+Omit `-EnableStatusLine` when preserving an existing status line. Restart Claude Code, check `/hooks`, and look for the activation message in the first response of a new session. `/claude-efficiency-guard` remains available for optional guidance and reports; automatic monitoring does not require manual skill activation.
+
+## Existing settings and backups
+
+Before changing anything, the installer backs up existing `settings.json` and `CLAUDE.md` files under `~/.claude/efficiency-backups/`. It merges its hook groups and adds one marked instruction block. Existing project files, permissions and model settings are preserved. JSON with comments is rejected rather than rewritten. Do not edit the configuration concurrently with installation.
+
+## Automatic handovers
+
+At session start and on new prompts, Claude is instructed to assess clear task boundaries: the previous task is completed or explicitly parked, and the next request concerns different work. When uncertain, Claude continues the current task. Scripts recognize explicit `[new-task]` markers and introductions such as `Next task:`; Dutch aliases remain supported for compatibility. Other semantic assessment happens in the existing model turn, without a separate classifier or transcript scan.
+
+A recent context measurement at or above 75% also requests a handover through UserPromptSubmit or PostToolUse. If the signal arrives only at Stop, or a requested handover has not been written, the Stop hook may request one additional work round. It does not repeat during an active Stop continuation. Known background tasks postpone the request. After a Write/Edit attempt on the handover path, there is no Stop retry, including when write access was denied.
+
+Context measurements are valid for 120 seconds and apply only to the measured project. One request is issued per high-context episode; another episode can begin after context drops below 65% with the default threshold. Handover requests are separate from the limit on ordinary efficiency notices. PreCompact saves a mechanical snapshot but does not guarantee a new substantive handover: the earlier context signal is intended to prepare in advance.
+
+Claude writes from current session knowledge to `~/.claude/efficiency/handover/<projecthash>-<sessionhash>.md`, preserving earlier tasks as separate sections. A handover records the goal, changes/files, test commands and results, open work, risks, uncertainties and next step. It distinguishes source claims from verification actually performed. A file's existence is not proof of quality or completion.
+
+Quality remains the priority: write at a safe point, do not interrupt critical steps or skip necessary tests, security checks or reviews, check accuracy and completeness, then continue the user task. Claude never executes `/clear` or `/compact`, changes models, commits or merges on the Guard's initiative. Write permissions still apply; if access is denied, Claude provides the handover in chat without repeated write attempts. Execution and completeness still depend on model behavior and permissions.
+
+For example: `[new-task] The previous change is complete; next I want to work on billing.` After a user-initiated `/clear`, handovers are not loaded blindly: select the correct task and validate the current working tree before continuing.
+
+## Other monitoring
+
+- PreToolUse advises about repeated Read ranges with unchanged metadata, previously executed shell commands and repeated agent use. All tools remain allowed; existing permission rules still decide access. Metadata does not prove unchanged content, and a repeated command does not prove a successful test.
+- PostToolUse records observations. Shell commands, edits and agent results invalidate the read cache as a precaution. Coverage of direct tool calls, subagents and external changes is incomplete.
+- Stop, PreCompact and SessionEnd save mechanical snapshots and reports under `~/.claude/efficiency/metrics/<sessionhash>-report.md`. These do not reconstruct substantive progress.
+- The optional status line displays only context and rate-limit values supplied by Claude Code. Existing status lines are preserved and are not automatically integrated with Guard measurements.
+
+The optional skill also covers model advice, targeted file reading, test decisions, agent use and durable project knowledge. Project instructions and necessary verification remain binding.
+
+## Configuration and local data
+
+`~/.claude/efficiency/config.json` defaults:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `context_warning_percent` | 75 | High-context threshold |
+| `agent_warning_count` | 4 | Agent-use advisory threshold |
+| `max_notices_per_session` | 6 | Limit on ordinary notices |
+| `retention_days` | 30 | Metrics and report retention |
+| `auto_handover` | true | Automatic handover requests |
+
+Restart sessions after changing persistent instructions or disabling automatic behavior.
+
+SQLite stores observations separately by project and session. The database does not store prompts, source code, command contents or transcripts; file and command identities are hashes. Model and usage metadata are stored. Substantive handovers contain project knowledge and must not include secrets. Local OS access permissions apply.
+
+Expired metric records and reports are removed during subsequent hook activity. Handovers and configuration backups are retained until manually removed. Hooks read at most 1 MiB of input and do not scan entire repositories or transcripts. Failures do not block work; a short message is written to stderr.
+
+Token values are supplied snapshots, not independently measured savings or complete usage accounting. They are never summed. Costs are Claude Code estimates rather than invoices. Rate-limit values appear only when supplied; remaining prompt or token counts are not estimated.
+
+## Upgrading and uninstalling
+
+There is no automatic upgrade command. For an older installation, close Claude Code, save custom configuration and handovers, and run `uninstall.ps1` from the **old** package. Move any remaining `~/.claude/efficiency` and `~/.claude/skills/claude-efficiency-guard` directories to a safe backup location outside their original paths before reinstalling. The installer refuses to overwrite them. Restore only desired configuration values and handovers, without replacing new program files with old copies.
+
+To uninstall, open PowerShell in the saved package folder:
+
+```powershell
 .\uninstall.ps1
 ```
 
-Kies één installatievariant. De installer weigert een bestaande installatie of statusregel te overschrijven. Met `-Python 'C:\pad\python.exe'` kies je een vaste interpreter. `-ClaudeHome 'C:\tijdelijk\claude'` ondersteunt een proefinstallatie. Python moet beschikbaar blijven op het tijdens installatie gebruikte pad. Claude Code op Windows gebruikt voor deze command hooks Git Bash; controleer dat Git for Windows beschikbaar is. Er worden geen machtigingen of sandboxinstellingen gewijzigd.
+Only exact Guard hook groups, its unchanged instruction block and unchanged package files are removed. Modified files, later user settings, metrics, handovers and backups are preserved. Restart Claude Code afterwards. Restoring a complete configuration backup can overwrite later changes; use it only for deliberate recovery.
 
-De installer maakt vooraf een back-up van settings.json en CLAUDE.md onder ~/.claude/efficiency-backups, voegt hookgroepen samen en voegt één herkenbaar instructieblok toe. Projectbestanden blijven onaangeraakt. Start Claude Code opnieuw en controleer /hooks en /claude-efficiency-guard. Instellingen met JSON-commentaar worden geweigerd in plaats van herschreven. Gelijktijdig handmatig wijzigen van configuratie tijdens installatie wordt niet ondersteund.
-
-## Wat werkt automatisch
-
-- SessionStart en UserPromptSubmit instrueren Claude om duidelijke inhoudelijke taakgrenzen te beoordelen en automatisch een handover te schrijven. Het script herkent `[nieuwe-taak]`, `[new-task]` en inleidingen als “Volgende taak:”; overige semantische beoordeling gebeurt in de bestaande modelbeurt, zonder aparte LLM-aanroep.
-- PreToolUse adviseert bij herhaalde Read-ranges met gelijke metadata, eerder uitgevoerde shellopdrachten en veel gebruikte agents. Alle tools blijven toegestaan; bestaande permissionregels blijven beslissen.
-- PostToolUse registreert observaties. Shellopdrachten, edits en agentresultaten wissen de leescache uit voorzorg. Alleen directe toolcalls zijn zichtbaar; de dekking is niet volledig.
-- Stop, PreCompact en SessionEnd bewaren een mechanisch overzicht en rapport. Bij hoge context vragen UserPromptSubmit of PostToolUse automatisch om een inhoudelijke handover. Als het signaal pas bij Stop beschikbaar is, of een eerder aangevraagde overdracht nog niet is geschreven, mag de hook eenmaal voortzetting vragen. Een actieve Stop-vervolgronde geeft nooit opnieuw dit verzoek; bekende achtergrondtaken stellen het verzoek uit. Na een Write/Edit-poging op het handoverpad volgt geen Stop-herhaling, ook bij geweigerde toegang. PreCompact garandeert geen nieuw handoverbestand: het contextsignaal is bedoeld om eerder voor te bereiden.
-- De optionele statusregel toont aangeleverde context- en limietpercentages. Metingen zijn maximaal 120 seconden geldig en gebonden aan het gemeten project. Vanaf 75% volgt één handoveraanvraag per hoge-contextperiode; een nieuwe periode kan pas ontstaan nadat context onder 65% is geweest. Handovers vallen niet onder de limiet voor gewone efficiencyadviezen.
-
-Zonder eigen statusregel blijven context en tokengegevens onbekend. Een bestaande statusregel wordt behouden; automatische meting ervan is dan niet geïntegreerd. Rapporten verschijnen onder ~/.claude/efficiency/metrics/<gehashte-sessie>-report.md. De SQLite-database bewaart per sessie en project observaties; verschillende sessies delen geen leescache. Geen prompts, bronbestanden, shellcommando's of transcripties worden opgeslagen; bestands- en commando-identiteiten zijn hashes. De database bevat wel model- en gebruiksmetadata. Lokale OS-toegangsrechten blijven van toepassing.
-
-## Wat Claude inhoudelijk doet
-
-Een inhoudelijke handover wordt automatisch voorbereid bij een duidelijke taakgrens of recent hoog contextsignaal; handmatige skillactivatie is niet vereist. Claude schrijft vanuit de actuele sessiekennis naar ~/.claude/efficiency/handover/<projecthash>-<sessiehash>.md. Verschillende taken blijven als afzonderlijke secties behouden. De overdracht bevat doel, wijzigingen/bestanden, testopdrachten en uitkomsten, open werk, onzekerheden en volgende stap. De hooks vervaardigen geen inhoud en een bestaand bestand bewijst geen kwaliteit of voltooiing.
-
-Kwaliteit blijft leidend: schrijven op een veilig werkmoment, geen onderbreking van kritieke stappen, geen overgeslagen tests, securitycontroles of reviews, daarna verder met de opdracht. Claude controleert juistheid en volledigheid. Bij twijfel geen taak afbreken. Schrijfmachtigingen blijven gelden; bij geweigerde toegang geeft Claude de overdracht kort in de chat zonder herhaalde pogingen. Nooit automatisch /clear of /compact. Het schrijven gebruikt normale modeltokens en soms één extra werkronde; er worden geen afzonderlijke LLM-aanroepen voor detectie of samenvatting gestart. De uitvoering blijft afhankelijk van modelgedrag en schrijfrechten.
-
-Gebruik `/claude-efficiency-guard` optioneel voor uitgebreidere begeleiding of een sessiebeoordeling. De skill ondersteunt ook modeladvies, gericht lezen, testafwegingen en duurzame projectkennis. Projecteisen en noodzakelijke verificatie blijven gelden. Automatisch gedrag is uit te schakelen met `auto_handover: false` in config.json; herstart daarna bestaande sessies.
-
-Voor een taakgrens typ je bijvoorbeeld: `[nieuwe-taak] De vorige wijziging is klaar; hierna wil ik de facturatiemodule aanpassen.` Claude moet open werk controleren en een inhoudelijke handover opslaan voordat /clear wordt geadviseerd. De toolkit wist nooit context, verandert geen model, commit of merge en past geen broncode aan om tokens te besparen. Nieuwe sessies laden handovers niet blind automatisch.
-
-## Configuratie en onderhoud
-
-~/.claude/efficiency/config.json bevat contextdrempel (75%), agentdrempel (4), maximum unieke adviezen (6 per sessie) en bewaartermijn (30 dagen). Oude metriekrecords en rapporten worden bij volgende hookactiviteit opgeruimd. Handovers en configuratieback-ups blijven behouden en vragen handmatige opruiming. Configuratiefouten of hookfouten blokkeren het werk niet; een korte fout verschijnt op stderr. De tool leest maximaal 1 MiB hookinvoer en verricht geen volledige repository- of transcriptiescan. Bestandsmetadata kan inhoudswijzigingen missen: een gelijk signaal is nooit bewijs dat herlezen overbodig is.
-
-Uninstall verwijdert uitsluitend eigen exacte hookgroepen, het ongewijzigde instructieblok en ongewijzigde pakketbestanden. Gewijzigde bestanden, nieuwe gebruikersinstellingen, back-ups, metrics en handovers blijven staan. Gebruik de volledige back-up alleen voor expliciet herstel: terugzetten kan latere instellingen ongedaan maken. Voor herinstallatie moeten behouden installatiebestanden eerst handmatig worden verplaatst; de installer weigert daar overheen te schrijven.
-
-## Verifiëren
+## Verification
 
 ```powershell
 python -m unittest -v test_guard.py
 ```
 
-Testdekking: adviserend protocol, cache-invalidering, sessiescheiding bij gelijktijdige hooks, ontbrekende gebruiksgegevens, snapshots zonder dubbeltelling, ongeldige invoer, installatieconflicten en behoud van gebruikerswijzigingen bij uninstall. Een echte interactieve Claude-sessie is nog nodig om hooklevering in jouw client te bevestigen; de tests gebruiken representatieve JSON-payloads en tijdelijke configuratiemappen.
+Tests cover advisory tool behavior, cache invalidation, concurrent sessions, snapshots without double counting, invalid input, installation conflicts, preservation of user changes, high-context requests, rearming, bounded Stop continuation, background tasks, project isolation, disabled handovers and suppression of repeated write attempts.
 
-## Bronnen en meetgrenzen
+Live Claude Code sessions also checked automatic handovers, preservation of task sections and the activation message. High context was simulated using a supplied 80% measurement. Functional tests do not guarantee semantic detection or handover completeness in every session.
 
-Interfaces gecontroleerd op 21 december 2026; lokaal aangetroffen Claude Code 2.1.280. De online documentatie kan nieuwere optionele velden beschrijven. Alleen beschikbare waarden worden getoond.
+## Interface references
 
-- https://code.claude.com/docs/en/hooks — command hooks, JSON-stdin en additionalContext.
-- https://code.claude.com/docs/en/statusline — context_window, cost en optionele rate_limits.
-- https://code.claude.com/docs/en/skills — persoonlijke skills en frontmatter.
+Checked on December 21, 2026 against locally installed Claude Code 2.1.280. Online documentation may describe newer optional fields; only available values are displayed.
 
-Tokengegevens zijn aangeleverde momentopnamen, geen onafhankelijk gemeten besparing en geen volledige verbruiksadministratie van alle agents. De toolkit telt snapshots niet op. Kosten zijn Claude Code-schattingen, geen facturen. Limietpercentages verschijnen alleen wanneer Claude Code ze aanlevert; geen schatting van resterende aantallen prompts of tokens.
+- [Hooks reference](https://code.claude.com/docs/en/hooks)
+- [Status line data](https://code.claude.com/docs/en/statusline)
+- [Skills](https://code.claude.com/docs/en/skills)

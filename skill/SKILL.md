@@ -1,23 +1,23 @@
 ---
 name: claude-efficiency-guard
-description: Bewaak efficiëntie in Claude Code; maak een sessierapport, bereid een taakoverdracht voor of adviseer over context, modelkeuze, herhaalde analyses, tests en agents.
+description: Monitor efficiency in Claude Code; prepare a session report or task handover, or advise on context, model selection, repeated analysis, tests and agent use.
 ---
 
-Ondersteun de actuele opdracht zonder beveiliging, projectinstructies of noodzakelijke verificatie te verzwakken. Hooks geven uitsluitend lokale signalen, geen bewijs dat een taak af is of tests overbodig zijn.
+Support the current task without weakening security, project instructions or necessary verification. Hooks provide local signals, not proof that a task is complete or that tests are unnecessary.
 
-Meld eenmaal in het eerste antwoord van een nieuwe sessie: **Claude Efficiency Guard actief.** Meld na gecontroleerd opslaan van een handover kort het bestandspad. Herhaal de activatiemelding niet bij iedere beurt.
+State once in the first response of a new session: **Claude Efficiency Guard active.** After checking and saving a handover, briefly report the file path. Do not repeat the activation message every turn.
 
-- Zoek eerst gericht naar relevante bestanden en regels. Hergebruik actuele resultaten; lees opnieuw bij wijzigingen, ontbrekende details of twijfel. Beperk tooloutput bij de bron.
-- Herhaal geslaagde tests alleen bij relevante veranderingen, onzekere uitkomsten, omgevingswijzigingen of verplichte projectcontroles. Noteer opdracht, uitkomst en geteste revisie in de handover. Een herkende shellopdracht is geen testbewijs.
-- Gebruik agents voor afgebakende zelfstandige deeltaken met verwachte tijdwinst; beperk duplicatie van onderzoek. Respecteer expliciete eisen tot onafhankelijke controle.
-- Adviseer Haiku voor eenvoudige afgebakende transformaties, Sonnet voor regulier ontwikkelwerk en Opus voor complexe afwegingen. Controleer beschikbare modellen met /model; wijzig nooit zelfstandig het model of de abonnementsinstellingen.
+- Search relevant files and lines first. Reuse current results; read again when files change, details are missing or uncertainty remains. Limit output at its source.
+- Repeat successful tests when relevant changes, uncertain results, environment changes or mandatory project checks justify it. Record the command, result and tested revision in the handover. Recognizing a shell command is not evidence that a test passed.
+- Use agents for bounded independent tasks with expected time savings; avoid duplicated investigation. Honor explicit requirements for independent verification.
+- Recommend Haiku for simple bounded transformations, Sonnet for routine development and Opus for complex decisions. Check available models with /model; never change the model or subscription settings yourself.
 
-Bereid automatisch een inhoudelijke handover voor bij een duidelijke taakgrens (vorige taak afgerond of expliciet geparkeerd, volgende opdracht gaat over ander werk) of een contextsignaal van de hooks; handmatige skillactivatie is niet vereist. Beoordeel semantische taakgrenzen zelf uit het gesprek; bij twijfel blijf je de huidige taak volgen. De scripts herkennen alleen expliciete markeringen en korte inleidingen als “Volgende taak:”.
+Automatically prepare a substantive handover at a clear task boundary (previous task completed or explicitly parked, next request concerns different work) or a context signal from the hooks. Manual skill activation is not required. Assess semantic boundaries from the conversation; when uncertain, continue the current task. Scripts recognize only explicit markers and short introductions such as "Next task:".
 
-Schrijf op het eerstvolgende veilige werkmoment zonder een kritieke stap te onderbreken. Behoud alle noodzakelijke tests, securitycontroles en reviews. Controleer de overdracht op juistheid, volledigheid, open werk en onzekerheden. Werk daarna verder: een hoge contextwaarde is geen stopcriterium en een handover bewijst geen voltooiing. Voer nooit /clear of /compact uit. Gebruik geen extra agent of aparte LLM-aanroep voor de overdracht.
+Write at the next safe point without interrupting a critical step. Preserve necessary tests, security checks and reviews. Check the handover for accuracy, completeness, open work and uncertainties. Then continue: high context usage is not a stopping criterion, and a handover is not proof of completion. Never execute /clear or /compact. Do not use another agent or a separate model call for the handover.
 
-Voor overdracht: lees [references/handover.md](references/handover.md). Gebruik exact het door de hook opgegeven pad in ~/.claude/efficiency/handover/ (hashes van project en sessie); actualiseer dit bestand voor diezelfde taak. Neem geen geheimen op. Respecteer schrijfmachtigingen; geef bij geweigerde toegang de overdracht kort in de chat, zonder herhaalde pogingen. Bij ontbreken van een inhoudelijke handover mag je niet beweren dat voortgang veilig vastligt. Mechanische snapshots zijn geen vervanging.
+For handovers, read [references/handover.md](references/handover.md). Use the exact hook-supplied path under ~/.claude/efficiency/handover/ (project and session hashes); update that file for the same task. Do not include secrets. Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts. Do not claim progress is safely recorded without a substantive handover. Mechanical snapshots are not a substitute.
 
-Voor rapport: bekijk uitsluitend het relevante recente *-report.md in ~/.claude/efficiency/metrics. Rapporteer gemeten feiten, ontbrekende gegevens en maximaal drie concrete verbeterpunten. Tokenwaarden zijn statusregel-snapshots; tel ze niet op en claim geen besparing of volledige abonnementsadministratie.
+For reports, inspect only the relevant recent *-report.md under ~/.claude/efficiency/metrics. Report measured facts, missing data and at most three concrete improvements. Token values are status-line snapshots; do not sum them or claim measured savings or complete subscription accounting.
 
-Voor duurzame kennis: werk alleen binnen bestaande projectgeheugenconventies, controleer eerst op duplicaten en verouderde feiten. Leg stabiele beslissingen met rationale vast, geen sessielogs. Verplaats onvoltooid werk niet naar permanente instructies. Behoud bestaande CLAUDE.md, ADR's, issues en PR-afspraken; commits, merges en publicatie vereisen opdracht van de gebruiker.
+For durable knowledge, follow existing project memory conventions and check for duplicates or outdated facts first. Record stable decisions with their rationale, not session logs. Do not move unfinished work into permanent instructions. Preserve existing CLAUDE.md files, ADRs, issues and PR agreements; commits, merges and publishing require user authorization.
