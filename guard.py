@@ -18,6 +18,17 @@ QA_POLICY = ('QA is never an efficiency trade-off. Never remove, reduce, merge a
              'QA agent or independent quality review to save tokens, time, cost or agent calls. '
              'Preserve QA scope, independence, staffing, model capability and necessary rereads, tests and reruns. '
              'Efficiency advice, agent counts and context pressure never override this rule.')
+QUALITY_POLICY = ('Quality measurement: use the installed quality.py CLI to record concrete QA findings, deliveries, '
+                  'escaped bugs and confirmed actual rework per canonical project root and explicit release ID. '
+                  'Use stable event/bug IDs, actual timestamps and evidence references. Read the quality-measurement '
+                  'skill reference when needed. Never infer missing counts or minutes, confirm coverage without an '
+                  'explicit reviewed scope and cutoff, or use quality metrics to reduce QA. Do not scan unrelated projects.')
+RESOURCE_POLICY = ('Resource Guard: honor explicitly enabled local adapters and shared build/start slots across projects. '
+                   'Run managed starts/builds as direct foreground tool calls. If admission is denied, wait for a meaningful '
+                   'capacity change or arrange approved resources; never retry in a tight loop or bypass the adapter using '
+                   'scripts, aliases or background work. Never skip QA to fit a resource budget. Never automatically stop, '
+                   'resize or delete existing workloads. Release retained leases only after confirming the operation and '
+                   'its children are idle. Read the resource-guard skill reference for parameters and recovery.')
 
 
 def boundary(prompt):
@@ -84,6 +95,27 @@ def open_database(path):
 
 
 def handle(data, base=BASE, status=False):
+    if not status and data.get('hook_event_name') in ('PostToolUse','PostToolUseFailure') and data.get('tool_name') in ('Bash','PowerShell'):
+        from resources import release
+        response=data.get('tool_response') or {}
+        unfinished=bool(data.get('is_interrupt') or (data.get('tool_input') or {}).get('run_in_background'))
+        if isinstance(response,dict):
+            unfinished=unfinished or any(response.get(k) for k in ('interrupted','backgroundTaskId','background_task_id','task_id','isAsync'))
+        if data.get('hook_event_name')=='PostToolUseFailure' and re.search(r'timeout|timed out|interrupt|background',str(data.get('error','')),re.I):
+            unfinished=True
+        if not unfinished:
+            release(base,data.get('tool_use_id',''),data.get('session_id',''))
+    if not status and data.get('hook_event_name')=='PreToolUse':
+        from resources import pre_tool
+        try:
+            resource_result=pre_tool(data,base)
+        except Exception as exc:
+            from resources import ResourceBusy
+            reason=str(exc) if isinstance(exc,ResourceBusy) else 'Resource admission could not be verified. Check the local adapter/configuration; do not bypass the guard.'
+            return json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','permissionDecision':'deny',
+                              'permissionDecisionReason':reason+' Delay resource work rather than reducing QA.'}})
+        if resource_result:
+            return json.dumps(resource_result)
     cfg = dict(DEFAULTS)
     if (base / 'config.json').exists():
         cfg.update(json.loads((base / 'config.json').read_text(encoding='utf-8-sig')))
@@ -117,6 +149,13 @@ def handle(data, base=BASE, status=False):
             inp = data.get('tool_input') or {}
             if event == 'SessionStart':
                 notice = 'Efficiency Guard active: advice is optional; required checks still apply. ' + QA_POLICY + ' '
+                notice += 'Respect enabled Resource Guard adapters and shared slots. Run managed starts/builds in foreground; if denied, wait or arrange approved capacity. Never skip QA or bypass a resource denial. '
+                notice += (f'Quality measurement is available through "{Path(sys.executable).as_posix()}" '
+                           f'"{(base / "quality.py").as_posix()}". When concrete QA findings, delivery, escaped bugs or '
+                           'actual rework become known, use its record command with the canonical project root, release ID, '
+                           'stable event/bug IDs and evidence reference. Read the quality-measurement skill reference when needed. '
+                           'Never infer missing counts or minutes, mark coverage complete without explicit confirmation, '
+                           'or use these metrics to reduce QA. Do not scan unrelated projects. ')
                 if data.get('source', 'startup') in ('startup', 'clear'):
                     notice += 'Briefly state once in the first response of this session: **Claude Efficiency Guard active.** '
                 if cfg['auto_handover']:

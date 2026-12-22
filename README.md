@@ -1,4 +1,13 @@
-# Claude Efficiency Guard 0.2.0
+# Claude Efficiency Guard
+
+**Development branch:** pluggable resource admission and per-project quality measurements are available in the current source checkout. They are not yet included in the published `v0.2.0` ZIP. To use these additions, clone this repository and run the installer from the checkout:
+
+```powershell
+git clone https://github.com/bryanvanrijn/claude-efficiency-guard.git
+cd claude-efficiency-guard
+```
+
+Then select the installation parameters below. The [v0.2.0 README](https://github.com/bryanvanrijn/claude-efficiency-guard/blob/v0.2.0/README.md) describes the published release instead.
 
 Global efficiency monitoring and automatic task handovers for Claude Code on Windows. The first response in a new session displays **Claude Efficiency Guard active.** After checking and saving a handover, Claude briefly reports its file path.
 
@@ -41,6 +50,80 @@ Omit `-EnableStatusLine` when preserving an existing status line. Restart Claude
 
 Before changing anything, the installer backs up existing `settings.json` and `CLAUDE.md` files under `~/.claude/efficiency-backups/`. It merges its hook groups and adds one marked instruction block. Existing project files, permissions and model settings are preserved. JSON with comments is rejected rather than rewritten. Do not edit the configuration concurrently with installation.
 
+## Optional resource adapters and shared build slots
+
+Resource admission is **opt-in and pluggable**. The public default enables no adapters and changes no container configuration. The core provides host checks and atomic slots shared across Claude projects using the same global installation. Provider modules interpret commands and supply resource reservations. Docker is the first adapter; other adapters can be added without editing the scheduling core.
+
+For a new installation, explicitly enable Docker and pass thresholds:
+
+```powershell
+.\install.ps1 -ResourceProviders docker -BuildSlots 1 -StartupSlots 1 `
+  -MinFreeMemoryGB 4 -MaxCpuPercent 85
+```
+
+Add `-EnableStatusLine` only if you also want a new status line and do not already have one. Use the existing upgrade instructions for installed copies: the installer does not overwrite an existing installation. Threshold arguments take effect when a resource provider is selected.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `-ResourceProviders` | none | Explicit provider module names, for example `docker` |
+| `-BuildSlots` | 1 | Maximum simultaneous admitted build invocations across projects |
+| `-StartupSlots` | 1 | Maximum simultaneous admitted container-start invocations |
+| `-MinFreeMemoryGB` | 4 | Minimum host memory headroom; also respects the percentage below |
+| `-MaxCpuPercent` | 85 | Refuse new managed work at or above this sampled host CPU load |
+
+The installed `config.json` supports provider-specific options:
+
+```json
+{
+  "resource_guard": {
+    "enabled": true,
+    "providers": [{
+      "name": "docker",
+      "options": {
+        "max_container_memory_gb": 2,
+        "max_container_cpus": 2,
+        "build_reservation_gb": 2,
+        "build_reservation_cpus": 2,
+        "engine_headroom_gb": 1.5,
+        "engine_reserved_cpus": 1
+      }
+    }],
+    "build_slots": 1,
+    "startup_slots": 1,
+    "min_free_memory_gb": 4,
+    "min_free_memory_percent": 20,
+    "max_cpu_percent": 85
+  }
+}
+```
+
+Host memory headroom is the greater of the configured GiB and percentage of total physical memory. Outstanding reservations are also deducted, conservatively. The Docker adapter separately checks the engine's RAM and CPU capacity, committed running-container limits and other active reservations against that engine. A 32 GiB host may still have only an 8 GiB Docker VM; the host total is never substituted for the engine budget.
+
+### Docker admission policy
+
+Recognized direct `docker build`, `docker run` and Compose build/up operations must pass admission before their tool call runs. For example, `docker run --memory 1g --cpus 1 example-image` declares bounded limits. The adapter does not add limits automatically: undersized limits can break a workload and require an explicit configuration decision. Compose services must declare `mem_limit`/`cpus` or matching deployment limits. Existing unbounded containers make aggregate budgeting unknown, so new managed work is refused until their limits are addressed with approval. Nothing automatically stops, resizes or removes an existing container, process, volume or network.
+
+Run one direct managed operation per **foreground tool call**. Detached containers (`docker run -d`, `docker compose up -d --no-build`) remain running after their startup slot is released; subsequent admissions account for their declared limits. Compose up must use `--no-build`, or explicit `--build` with global `--parallel 1`, to prevent implicit builds bypassing slots. Compose builds require `docker compose --parallel 1 build`; combined up/build operations reserve both slot types. Shell chains, substitutions, dynamic scaling, custom Buildx builders, Compose run, unsupported run flags and direct start/restart without target-aware planning require an adapter extension. Legacy `docker-compose`, unsupported platforms and unavailable engine/configuration inspection are refused rather than guessed. Compose requires the Compose v2 plugin; installing Docker CLI alone does not provide it.
+
+If capacity is denied, wait for a meaningful capacity change or arrange approved resources. Do not retry in a tight loop, hide the command in a script, bypass the adapter or omit QA. Slot limits schedule resource work; they never reduce QA scope, staffing, model quality or independent verification.
+
+### Slot status and recovery
+
+```powershell
+$resourceTool = Join-Path $env:USERPROFILE '.claude/efficiency/resources.py'
+python $resourceTool status
+# Only after explicitly confirming the operation AND its child work have ended:
+python $resourceTool release --token '<tool-use-id>' --confirmed-idle
+```
+
+Completion and ordinary tool failure release the matching session/tool lease. Interrupted or background work may retain a lease; never clear it merely because it looks old. Leases do not auto-expire while a build could still be active. Manual release removes only a reservation, never a container. Local state is retained under `resource-state/` and excluded from Git.
+
+### Extending the adapter system
+
+Add a trusted local module under `resource_providers/` implementing `matches(command)` and `plan(command, cwd, options, runner)`. Return a `resources.Request` describing build/start slots, memory and optional provider-pool memory/CPU budgets; raise `ResourceBusy` when a safe plan cannot be established. Enable it by module name in `providers`. Names cannot be filesystem paths or arbitrary shell commands. Modules are executable trusted code and must be reviewed before enabling; no remote plugins are fetched automatically. [Adapter contract and limitations](skill/references/resource-guard.md).
+
+**Limits of protection:** this is admission control, not continuous host supervision or an OS security boundary. Existing jobs and unrelated programs can consume more resources after a sample. Build reservations are budgeting estimates, not hard BuildKit memory/CPU caps. CPU is sampled briefly. Shell aliases, scripts, direct terminals, another global config directory and unsupported execution surfaces are not fully intercepted. Use hard workload/engine limits alongside the Guard; do not assume it guarantees that the machine cannot run out of resources. Stop/down cleanup commands are not resource-admission operations; existing user permissions still apply.
+
 ## Automatic handovers
 
 **QA is never an efficiency trade-off.** The Guard must never remove, reduce, merge away, replace or downgrade a QA role, QA agent or independent quality review to save tokens, time, cost or agent calls. QA scope, independence, staffing, model capability, rereads and verification reruns are protected. Agent counts never impose a QA budget. Read/command reuse suggestions apply only to non-QA work. Handovers preserve agreed QA work and findings; they do not replace independent QA.
@@ -57,7 +140,23 @@ Quality remains the priority: write at a safe point, do not interrupt critical s
 
 For example: `[new-task] The previous change is complete; next I want to work on billing.` After a user-initiated `/clear`, handovers are not loaded blindly: select the correct task and validate the current working tree before continuing.
 
-## Other monitoring
+## Per-project quality measurements
+
+The local `quality.py` CLI records QA findings before delivery, escaped bugs after delivery and actual rework minutes per project and release. Reports include bug identities, evidence references, the portion of rework associated with escaped bugs, and data-coverage gaps. The skill records only facts available in the active task; existing projects are not filled with guessed historical data.
+
+```powershell
+$qualityTool = Join-Path $env:USERPROFILE '.claude/efficiency/quality.py'
+python $qualityTool report --all
+python $qualityTool report --project 'C:/Projects/example' --format json
+```
+
+Use the same canonical project root for every entry; symlinks are resolved, while different checkouts remain separate unless you explicitly use the same root. [Recording instructions and examples](skill/references/quality-measurement.md) cover confirmed findings, actual delivery, escaped bugs, work logs, explicit coverage cutoffs and audited corrections.
+
+Recorded observations are not complete totals. Unreviewed coverage is **unknown**, never a confirmed zero. Each confirmed total applies only through its stated cutoff; later observations are still shown. Minutes must be actual, confirmed work, not estimates. Counts alone do not prove better quality without comparable scope, time windows and a baseline. These measurements never justify reducing QA roles or independent review.
+
+Quality data is retained under `~/.claude/efficiency/quality/quality.sqlite3`, separately from temporary efficiency metrics. It is preserved by uninstall and excluded from Git. No network calls or external telemetry are made. Do not include secrets in references. Back up the database while quality commands and Claude sessions are closed.
+
+## Efficiency observations
 
 - PreToolUse advises about repeated Read ranges with unchanged metadata, previously executed shell commands and repeated agent use. All tools remain allowed; existing permission rules still decide access. Metadata does not prove unchanged content, and a repeated command does not prove a successful test.
 - PostToolUse records observations. Shell commands, edits and agent results invalidate the read cache as a precaution. Coverage of direct tool calls, subagents and external changes is incomplete.
@@ -101,7 +200,7 @@ Only exact Guard hook groups, its unchanged instruction block and unchanged pack
 ## Verification
 
 ```powershell
-python -m unittest -v test_guard.py
+python -m unittest discover -v
 ```
 
 Tests cover advisory tool behavior, cache invalidation, concurrent sessions, snapshots without double counting, invalid input, installation conflicts, preservation of user changes, high-context requests, rearming, bounded Stop continuation, background tasks, project isolation, disabled handovers and suppression of repeated write attempts.

@@ -2,16 +2,17 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import sys
 import time
-from guard import atomic, QA_POLICY
+from guard import atomic, QA_POLICY, QUALITY_POLICY, RESOURCE_POLICY
 
 SOURCE = Path(__file__).resolve().parent
 START = '<!-- Claude Efficiency Guard: begin -->'
 END = '<!-- Claude Efficiency Guard: end -->'
-BLOCK = START + '\nEfficiency Guard: state once in the first response of a new session: **Claude Efficiency Guard active.** After checking and saving a handover, briefly report its file path. Prepare a substantive handover automatically at a clear task boundary (previous task completed or explicitly parked, new different work) or a context signal from the hooks. Use the session- and project-specific file path supplied by the hook. Record the goal, changes/files, test commands and results, open work, uncertainties and next step; check accuracy and completeness. When uncertain, do not abandon the task. Do not interrupt critical steps or skip necessary tests, security checks or reviews. Then continue the task. Use existing session knowledge; avoid extra model calls solely for drafting, without restricting QA or independent review. A handover does not prove completion. Never clear context yourself or execute /clear or /compact. Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts. Use /claude-efficiency-guard optionally for further guidance.\n' + QA_POLICY + '\n' + END
+BLOCK = START + '\nEfficiency Guard: state once in the first response of a new session: **Claude Efficiency Guard active.** After checking and saving a handover, briefly report its file path. Prepare a substantive handover automatically at a clear task boundary (previous task completed or explicitly parked, new different work) or a context signal from the hooks. Use the session- and project-specific file path supplied by the hook. Record the goal, changes/files, test commands and results, open work, uncertainties and next step; check accuracy and completeness. When uncertain, do not abandon the task. Do not interrupt critical steps or skip necessary tests, security checks or reviews. Then continue the task. Use existing session knowledge; avoid extra model calls solely for drafting, without restricting QA or independent review. A handover does not prove completion. Never clear context yourself or execute /clear or /compact. Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts. Use /claude-efficiency-guard optionally for further guidance.\n' + QA_POLICY + '\n' + QUALITY_POLICY + '\n' + RESOURCE_POLICY + '\n' + END
 
 
 def digest(p):
@@ -22,7 +23,7 @@ def load(p):
     return json.loads(p.read_text(encoding='utf-8-sig')) if p.exists() else {}
 
 
-def install(root, status=False):
+def install(root, status=False, resource_options=None):
     dest = root / 'efficiency'
     skill = root / 'skills' / 'claude-efficiency-guard'
     if dest.exists() or skill.exists():
@@ -42,10 +43,10 @@ def install(root, status=False):
     import shlex
     cmd = shlex.quote(Path(sys.executable).as_posix()) + ' ' + shlex.quote((dest / 'guard.py').as_posix())
     entries = {}
-    events = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'PreCompact', 'SessionEnd']
+    events = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Stop', 'PreCompact', 'SessionEnd']
     for event in events:
-        entry = {'hooks': [{'type': 'command', 'command': cmd, 'timeout': 3}]}
-        if event in ('PreToolUse', 'PostToolUse'):
+        entry = {'hooks': [{'type': 'command', 'command': cmd, 'timeout': 15 if event=='PreToolUse' else 3}]}
+        if event in ('PreToolUse', 'PostToolUse','PostToolUseFailure'):
             entry['matcher'] = 'Read|Write|Edit|NotebookEdit|Bash|PowerShell|Agent|Task'
         current = hooks.setdefault(event, [])
         if not isinstance(current, list):
@@ -64,8 +65,13 @@ def install(root, status=False):
             shutil.copy2(p, backup / name)
     try:
         dest.mkdir()
-        for name in ('guard.py', 'config.json', 'setup_guard.py'):
+        for name in ('guard.py', 'config.json', 'setup_guard.py', 'quality.py','resources.py'):
             shutil.copy2(SOURCE / name, dest / name)
+        shutil.copytree(SOURCE/'resource_providers',dest/'resource_providers',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+        if resource_options:
+            cfg=load(dest/'config.json')
+            cfg.setdefault('resource_guard',{}).update(resource_options)
+            atomic(dest/'config.json',json.dumps(cfg,indent=2)+'\n')
         shutil.copytree(SOURCE / 'skill', skill)
         hashes = {str(p.relative_to(root)): digest(p) for folder in (dest, skill) for p in folder.rglob('*') if p.is_file()}
         manifest = {'entries': entries, 'status': settings.get('statusLine') if status else None,
@@ -127,11 +133,27 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=['install', 'uninstall'])
     parser.add_argument('--claude-home', type=Path, default=Path.home() / '.claude')
     parser.add_argument('--status', action='store_true')
+    parser.add_argument('--resource-providers',nargs='+')
+    parser.add_argument('--build-slots',type=int,default=1)
+    parser.add_argument('--startup-slots',type=int,default=1)
+    parser.add_argument('--min-free-memory-gb',type=float,default=4)
+    parser.add_argument('--max-cpu-percent',type=float,default=85)
     args = parser.parse_args()
     root = args.claude_home.resolve()
     root.mkdir(parents=True, exist_ok=True)
     try:
-        install(root, args.status) if args.action == 'install' else uninstall(root)
+        options=None
+        if args.resource_providers:
+            options={'enabled':True,'providers':[{'name':name,'options':{}} for name in args.resource_providers],
+                     'build_slots':args.build_slots,'startup_slots':args.startup_slots,
+                     'min_free_memory_gb':args.min_free_memory_gb,'max_cpu_percent':args.max_cpu_percent}
+            from resources import config, providers
+            # Validate before installation, without loading or starting an engine.
+            import re
+            if args.build_slots<1 or args.startup_slots<1 or not math.isfinite(args.min_free_memory_gb) or args.min_free_memory_gb<0 or not 0<args.max_cpu_percent<=100:
+                raise ValueError('Invalid resource thresholds.')
+            list(providers(options))
+        install(root, args.status, options) if args.action == 'install' else uninstall(root)
     except Exception as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(1)

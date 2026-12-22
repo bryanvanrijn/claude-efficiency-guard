@@ -3,5 +3,14 @@
   "agent_warning_count": 4,
   "max_notices_per_session": 6,
   "retention_days": 30,
-  "auto_handover": true
+  "auto_handover": true,
+  "resource_guard": {
+    "enabled": false,
+    "providers": [],
+    "build_slots": 1,
+    "startup_slots": 1,
+    "min_free_memory_gb": 4,
+    "min_free_memory_percent": 20,
+    "max_cpu_percent": 85
+  }
 }

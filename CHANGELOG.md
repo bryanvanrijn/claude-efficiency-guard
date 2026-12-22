@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in resource adapters, cross-project build/start slots, Windows/Linux host admission checks, shared provider budgets and explicit recovery of retained leases. Include a conservative Docker adapter requiring bounded workloads, and installer parameters for provider/slot/headroom selection. Preserve QA and never automatically stop or resize existing workloads.
+
+- Add local per-project/per-release QA findings, escaped bugs and actual rework measurement with evidence references, stable IDs, delivery chronology, explicit coverage cutoffs and audited corrections. Keep missing coverage unknown and quality history separate from expiring efficiency data. Integrate recording and reporting into the skill without external telemetry or QA reductions.
+
 ## 0.2.0 QA policy update - 2026-12-22
 
 - Make QA protection unconditional: never reduce a QA role, QA agent or independent review for efficiency. Exempt QA rereads and verification reruns from reuse advice; replace agent-count restrictions with a QA-preservation reminder. Carry QA roles and outstanding findings into handovers.

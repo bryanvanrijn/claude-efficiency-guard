@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m unittest -v test_guard.py
+      - run: python -m unittest discover -v
