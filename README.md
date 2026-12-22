@@ -43,6 +43,8 @@ Before changing anything, the installer backs up existing `settings.json` and `C
 
 ## Automatic handovers
 
+**QA is never an efficiency trade-off.** The Guard must never remove, reduce, merge away, replace or downgrade a QA role, QA agent or independent quality review to save tokens, time, cost or agent calls. QA scope, independence, staffing, model capability, rereads and verification reruns are protected. Agent counts never impose a QA budget. Read/command reuse suggestions apply only to non-QA work. Handovers preserve agreed QA work and findings; they do not replace independent QA.
+
 At session start and on new prompts, Claude is instructed to assess clear task boundaries: the previous task is completed or explicitly parked, and the next request concerns different work. When uncertain, Claude continues the current task. Scripts recognize explicit `[new-task]` markers and introductions such as `Next task:`; Dutch aliases remain supported for compatibility. Other semantic assessment happens in the existing model turn, without a separate classifier or transcript scan.
 
 A recent context measurement at or above 75% also requests a handover through UserPromptSubmit or PostToolUse. If the signal arrives only at Stop, or a requested handover has not been written, the Stop hook may request one additional work round. It does not repeat during an active Stop continuation. Known background tasks postpone the request. After a Write/Edit attempt on the handover path, there is no Stop retry, including when write access was denied.
@@ -71,7 +73,7 @@ The optional skill also covers model advice, targeted file reading, test decisio
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `context_warning_percent` | 75 | High-context threshold |
-| `agent_warning_count` | 4 | Agent-use advisory threshold |
+| `agent_warning_count` | 4 | Threshold for a QA-preservation reminder; never an agent limit |
 | `max_notices_per_session` | 6 | Limit on ordinary notices |
 | `retention_days` | 30 | Metrics and report retention |
 | `auto_handover` | true | Automatic handover requests |

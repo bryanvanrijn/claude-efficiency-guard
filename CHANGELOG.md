@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 QA policy update - 2026-12-22
+
+- Make QA protection unconditional: never reduce a QA role, QA agent or independent review for efficiency. Exempt QA rereads and verification reruns from reuse advice; replace agent-count restrictions with a QA-preservation reminder. Carry QA roles and outstanding findings into handovers.
+
 ## 0.2.0 - 2026-12-21
 
 - Automatic substantive handover instructions at clear task boundaries and high context usage, with semantic assessment in existing model turns.

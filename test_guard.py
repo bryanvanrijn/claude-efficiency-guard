@@ -134,6 +134,24 @@ class GuardTests(unittest.TestCase):
         guard.handle(self.event('PreToolUse', tool_name='Write', tool_input={'file_path':str(path)}), self.base)
         self.assertEqual(guard.handle(self.event('Stop'), self.base), '')
 
+    def test_agent_threshold_protects_qa_without_role_classification(self):
+        (self.base / 'config.json').write_text('{"agent_warning_count":0}')
+        for tool in ('Agent', 'Task'):
+            for role in ('QA', 'independent reviewer', 'unspecified custom role'):
+                event = self.event('PreToolUse', tool_name=tool,
+                                   tool_input={'description':role, 'subagent_type':role})
+                event['session_id'] = tool + role
+                output = json.loads(guard.handle(event, self.base))
+                self.assertEqual(output, {'hookSpecificOutput': {
+                    'hookEventName':'PreToolUse', 'additionalContext':guard.QA_POLICY}})
+
+    def test_high_context_preserves_qa_even_when_notice_budget_exhausted(self):
+        (self.base / 'config.json').write_text('{"max_notices_per_session":0}')
+        self.usage(90)
+        output = json.loads(guard.handle(self.event('PostToolUse'), self.base))
+        self.assertIn(guard.QA_POLICY, output['hookSpecificOutput']['additionalContext'])
+        self.assertNotIn('decision', output)
+
 
 class InstallTests(unittest.TestCase):
     def test_roundtrip_preserves_user_changes(self):

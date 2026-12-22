@@ -7,6 +7,7 @@ Before recommending /clear, write a concise, self-contained handover:
 3. Verification performed, with exact commands, results and relevant changes since those checks.
 4. Open tasks, risks, blockers and a concrete next step.
 5. Relevant ADR, issue and PR references, without confidential payloads.
+6. Agreed QA roles, independent reviews, outstanding findings and remaining QA verification. Never drop or reduce this work for context, token, time or agent savings. A handover does not replace QA.
 
 Distinguish verification you performed from claims in supplied sources. Mark repository, branch and revision unknown unless actually established. Do not describe source claims as independently tested or confirmed.
 

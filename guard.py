@@ -14,6 +14,10 @@ BASE = Path(__file__).resolve().parent
 DEFAULTS = {"context_warning_percent": 75, "agent_warning_count": 4,
             "max_notices_per_session": 6, "retention_days": 30,
             "auto_handover": True}
+QA_POLICY = ('QA is never an efficiency trade-off. Never remove, reduce, merge away, replace or downgrade a QA role, '
+             'QA agent or independent quality review to save tokens, time, cost or agent calls. '
+             'Preserve QA scope, independence, staffing, model capability and necessary rereads, tests and reruns. '
+             'Efficiency advice, agent counts and context pressure never override this rule.')
 
 
 def boundary(prompt):
@@ -30,9 +34,10 @@ def handover_instruction(path, reason):
             'Mark unknown information, check accuracy and completeness, and do not include secrets. '
             'After checking and saving, briefly report in chat: Efficiency Guard - handover updated, including the file path. '
             'A handover is not proof of completion. Do not interrupt a critical step or skip necessary tests or reviews; '
-            'then continue the user task. Do not use another agent or a separate model call for the handover. '
+            'then continue the user task. Avoid extra model calls solely to draft the handover; this never restricts QA or independent review. '
             'Never execute /clear or /compact, or suggest them while necessary work is ongoing. '
-            'Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts.')
+            'Respect write permissions; if access is denied, provide a short handover in chat without repeated attempts. '
+            + QA_POLICY)
 
 
 def key(value):
@@ -111,7 +116,7 @@ def handle(data, base=BASE, status=False):
             tool = data.get('tool_name', '')
             inp = data.get('tool_input') or {}
             if event == 'SessionStart':
-                notice = 'Efficiency Guard active: advice is optional; required checks still apply. '
+                notice = 'Efficiency Guard active: advice is optional; required checks still apply. ' + QA_POLICY + ' '
                 if data.get('source', 'startup') in ('startup', 'clear'):
                     notice += 'Briefly state once in the first response of this session: **Claude Efficiency Guard active.** '
                 if cfg['auto_handover']:
@@ -140,14 +145,15 @@ def handle(data, base=BASE, status=False):
                 if tool == 'Read':
                     name, sig = fingerprint(inp)
                     if name and ps['reads'].get(name) == sig:
-                        notice = 'This range was read earlier and file metadata is unchanged. Consider reusing the earlier result; metadata does not prove the content is unchanged. Reading again remains allowed.'
+                        notice = 'For non-QA work only: this range was read earlier and file metadata is unchanged. Consider reusing the earlier result; metadata does not prove unchanged content. QA rereads and independent investigation are exempt; never reduce them for efficiency. Reading again remains allowed.'
                 elif tool in ('Agent', 'Task'):
                     if ps['agents'] >= cfg['agent_warning_count']:
-                        notice = 'Several agents have been used: use another only for a concrete independent task with expected time savings. Existing project requirements still apply.'
+                        # Do not classify roles from free text or discourage an unidentified QA agent.
+                        notice = QA_POLICY
                 elif tool in ('Bash', 'PowerShell'):
                     command = inp.get('command', '')
                     if command and key(command) in ps['commands']:
-                        notice = 'This shell command was executed earlier. Check its previous result and changed inputs before repeating it. This does not prove a test result; required checks and necessary reruns still apply.'
+                        notice = 'For non-QA work only: this shell command was executed earlier. Check its previous result and changed inputs before repeating it. This does not prove a test result. QA verification, independent checks and their reruns are exempt; never reduce them for efficiency. Required checks and necessary reruns still apply.'
             elif event == 'PostToolUse':
                 if tool in ('Write', 'Edit') and inp.get('file_path'):
                     if Path(inp['file_path']).resolve() == handover and handover.is_file():
