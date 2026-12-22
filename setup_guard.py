@@ -8,6 +8,7 @@ import shutil
 import sys
 import time
 from guard import atomic, QA_POLICY, QUALITY_POLICY, RESOURCE_POLICY
+from guard_version import VERSION
 
 SOURCE = Path(__file__).resolve().parent
 START = '<!-- Claude Efficiency Guard: begin -->'
@@ -65,7 +66,7 @@ def install(root, status=False, resource_options=None):
             shutil.copy2(p, backup / name)
     try:
         dest.mkdir()
-        for name in ('guard.py', 'config.json', 'setup_guard.py', 'quality.py','resources.py'):
+        for name in ('guard.py', 'config.json', 'setup_guard.py', 'quality.py','resources.py','guard_version.py'):
             shutil.copy2(SOURCE / name, dest / name)
         shutil.copytree(SOURCE/'resource_providers',dest/'resource_providers',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
         if resource_options:
@@ -74,7 +75,7 @@ def install(root, status=False, resource_options=None):
             atomic(dest/'config.json',json.dumps(cfg,indent=2)+'\n')
         shutil.copytree(SOURCE / 'skill', skill)
         hashes = {str(p.relative_to(root)): digest(p) for folder in (dest, skill) for p in folder.rglob('*') if p.is_file()}
-        manifest = {'entries': entries, 'status': settings.get('statusLine') if status else None,
+        manifest = {'version':VERSION, 'entries': entries, 'status': settings.get('statusLine') if status else None,
                     'hashes': hashes, 'backup': str(backup), 'existed': existed}
         atomic(dest / 'manifest.json', json.dumps(manifest, indent=2))
         atomic(settings_path, json.dumps(settings, indent=2, ensure_ascii=False) + '\n')
@@ -130,6 +131,7 @@ def uninstall(root):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--version',action='version',version='Claude Efficiency Guard '+VERSION)
     parser.add_argument('action', choices=['install', 'uninstall'])
     parser.add_argument('--claude-home', type=Path, default=Path.home() / '.claude')
     parser.add_argument('--status', action='store_true')

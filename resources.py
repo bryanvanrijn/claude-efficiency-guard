@@ -12,6 +12,7 @@ import re
 import sqlite3
 import subprocess
 import time
+from guard_version import VERSION
 
 BASE = Path(__file__).resolve().parent
 DEFAULTS = {'enabled':False,'providers':[], 'build_slots':1,'startup_slots':1,
@@ -177,6 +178,7 @@ def pre_tool(data,base=BASE,sampler=host_snapshot,runner=command):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version',action='version',version='Claude Efficiency Guard '+VERSION)
     parser.add_argument('--data-dir',type=Path,default=BASE)
     sub=parser.add_subparsers(dest='action',required=True)
     sub.add_parser('status')

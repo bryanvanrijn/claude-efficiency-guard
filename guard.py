@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import time
+from guard_version import VERSION
 
 BASE = Path(__file__).resolve().parent
 DEFAULTS = {"context_warning_percent": 75, "agent_warning_count": 4,
@@ -270,6 +271,7 @@ def handle(data, base=BASE, status=False):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--version',action='version',version='Claude Efficiency Guard '+VERSION)
     parser.add_argument('--status', action='store_true')
     args = parser.parse_args()
     try:

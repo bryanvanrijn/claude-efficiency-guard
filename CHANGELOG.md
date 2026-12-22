@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 - 2026-12-22
+
+- Publish resource adapters and quality measurements in the installation package. Add a shared version identifier, installer manifest version and `--version` to local command-line tools.
 
 - Add opt-in resource adapters, cross-project build/start slots, Windows/Linux host admission checks, shared provider budgets and explicit recovery of retained leases. Include a conservative Docker adapter requiring bounded workloads, and installer parameters for provider/slot/headroom selection. Preserve QA and never automatically stop or resize existing workloads.
 

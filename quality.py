@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+from guard_version import VERSION
 
 BASE = Path(__file__).resolve().parent
 KINDS = ('finding', 'delivery', 'escape', 'rework', 'coverage', 'void')
@@ -164,6 +165,7 @@ def markdown(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version',action='version',version='Claude Efficiency Guard '+VERSION)
     parser.add_argument('--data-dir',type=Path,default=BASE,help='Guard installation directory, not the database filename.')
     sub = parser.add_subparsers(dest='command',required=True)
     add = sub.add_parser('record')

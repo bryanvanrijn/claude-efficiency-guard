@@ -1,13 +1,13 @@
-# Claude Efficiency Guard
+# Claude Efficiency Guard 0.8.0
 
-**Development branch:** pluggable resource admission and per-project quality measurements are available in the current source checkout. They are not yet included in the published `v0.2.0` ZIP. To use these additions, clone this repository and run the installer from the checkout:
+Version 0.8.0 includes pluggable resource admission, shared build slots, per-project quality measurements and unconditional QA protection. [Download the installation package](https://github.com/bryanvanrijn/claude-efficiency-guard/releases/download/v0.8.0/claude-efficiency-guard-0.8.0.zip), extract it completely and run the installer from the extracted folder. Alternatively, use the repository checkout:
 
 ```powershell
 git clone https://github.com/bryanvanrijn/claude-efficiency-guard.git
 cd claude-efficiency-guard
 ```
 
-Then select the installation parameters below. The [v0.2.0 README](https://github.com/bryanvanrijn/claude-efficiency-guard/blob/v0.2.0/README.md) describes the published release instead.
+Then select the installation parameters below. Resource adapters remain opt-in in the public default configuration.
 
 Global efficiency monitoring and automatic task handovers for Claude Code on Windows. The first response in a new session displays **Claude Efficiency Guard active.** After checking and saving a handover, Claude briefly reports its file path.
 
