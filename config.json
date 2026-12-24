@@ -1,4 +1,5 @@
 {
+  "enabled": true,
   "context_warning_percent": 75,
   "agent_warning_count": 4,
   "max_notices_per_session": 6,
