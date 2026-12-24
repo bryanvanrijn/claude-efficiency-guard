@@ -96,6 +96,23 @@ def open_database(path):
 
 
 def handle(data, base=BASE, status=False):
+    from control import enabled
+    if not enabled(base):
+        return '\u26aa Guard OFF | QA off' if status else ''
+    if not status:
+        from qa import hook as qa_hook, POLICY as QA_GATE_POLICY
+        try:
+            qa_result = qa_hook(data, base)
+        except Exception:
+            # Unknown QA must never become an approval, while preserving interrupt/stop-loop safety.
+            qa_result = None
+            if data.get('hook_event_name') == 'Stop' and not data.get('stop_hook_active'):
+                qa_result = {'decision': 'block', 'reason': 'QA unavailable: inspect the Guard QA state and report incomplete work. Do not claim approval.'}
+            elif data.get('hook_event_name') in ('SessionStart', 'SubagentStart'):
+                qa_result = {'hookSpecificOutput': {'hookEventName': data['hook_event_name'],
+                             'additionalContext': 'QA unavailable. No approval has been established. ' + QA_GATE_POLICY}}
+        if qa_result:
+            return json.dumps(qa_result, ensure_ascii=False)
     if not status and data.get('hook_event_name') in ('PostToolUse','PostToolUseFailure') and data.get('tool_name') in ('Bash','PowerShell'):
         from resources import release
         response=data.get('tool_response') or {}
@@ -150,6 +167,9 @@ def handle(data, base=BASE, status=False):
             inp = data.get('tool_input') or {}
             if event == 'SessionStart':
                 notice = 'Efficiency Guard active: advice is optional; required checks still apply. ' + QA_POLICY + ' '
+                notice += (QA_GATE_POLICY + f' QA session ID: {sid}. Requirements CLI: "{Path(sys.executable).as_posix()}" '
+                           f'"{(base / "qa.py").as_posix()}" begin --project "{data.get("cwd") or "."}" '
+                           f'--session "{sid}" --requirements <JSON-file>. Read the qa-workflow skill reference. ')
                 notice += 'Respect enabled Resource Guard adapters and shared slots. Run managed starts/builds in foreground; if denied, wait or arrange approved capacity. Never skip QA or bypass a resource denial. '
                 notice += (f'Quality measurement is available through "{Path(sys.executable).as_posix()}" '
                            f'"{(base / "quality.py").as_posix()}". When concrete QA findings, delivery, escaped bugs or '
@@ -255,7 +275,13 @@ def handle(data, base=BASE, status=False):
     if status:
         u = state['usage']
         pct = u.get('context_window', {}).get('used_percentage')
-        parts = ['Efficiency Guard', 'context: ' + (str(pct) + '%' if pct is not None else 'unknown')]
+        from qa import status as qa_status
+        try:
+            qa_state = qa_status(base, data.get('cwd') or data.get('workspace', {}).get('current_dir') or '.', sid)['status']
+        except Exception:
+            qa_state = 'unavailable'
+        icon = '\u2705' if qa_state == 'passed' else '\u23f3' if qa_state in ('pending', 'stale') else '\u26a0' if qa_state in ('blocked', 'unavailable') else '\u2014'
+        parts = ['\U0001f7e2 Guard ON', f'{icon} QA {qa_state}', 'context: ' + (str(pct) + '%' if pct is not None else 'unknown')]
         for label, field in [('5h', 'five_hour'), ('7d', 'seven_day')]:
             val = u.get('rate_limits', {}).get(field, {}).get('used_percentage')
             if val is not None:
@@ -270,6 +296,9 @@ def handle(data, base=BASE, status=False):
 
 
 def main():
+    # Hook stdout is a UTF-8 protocol even when Windows' console code page is not.
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser()
     parser.add_argument('--version',action='version',version='Claude Efficiency Guard '+VERSION)
     parser.add_argument('--status', action='store_true')
@@ -283,6 +312,8 @@ def main():
             print(result)
     except Exception:
         # Advisory failure must not block work; no payloads/secrets in error logs.
+        if args.status:
+            print('\u26a0 Guard unavailable | QA unknown')
         print('Efficiency Guard: local measurements unavailable.', file=sys.stderr)
 
 

@@ -1,4 +1,39 @@
-# Claude Efficiency Guard 0.8.0
+# Claude Efficiency Guard 0.9.0
+
+Version 0.9.0 adds independent programming QA, reversible on/off controls and a visual status indicator. The source checkout is the installation source for this version; the older release download below is still 0.8.0 until a release is published.
+
+## On, off and status
+
+Run these commands in PowerShell after installation or upgrade to 0.9.0:
+
+```powershell
+$guard = Join-Path $env:USERPROFILE '.claude/efficiency/control.py'
+python $guard off
+python $guard on
+python $guard status
+```
+
+Alternatively use `./guard-control.ps1 off`, `on` or `status` from the saved package. Use `--data-dir` on the Python command or `-ClaudeHome` on the wrapper for a custom installation. No uninstall/reinstall is needed. Settings, resource configuration, measurements, QA records and handovers remain intact. Automatic Guard work stops at the next hook dispatch; restart Claude Code to discard already loaded instructions and refresh available skills/reviewers. Existing running tools or agents are not cancelled, and other project QA rules remain binding.
+
+The integrated status line shows **🟢 Guard ON** or **⚪ Guard OFF**, plus **✅ QA passed**, **⏳ QA pending/stale**, or **⚠ QA blocked/unavailable**. Idle is explicitly labeled. A pass is tied to the current reviewed Git snapshot, not inferred from tool counts. When off, only the lightweight OFF indicator runs; no metrics or automatic QA are recorded. Color/emoji appearance depends on the terminal; the ON/OFF words remain readable. An existing user status line is never overwritten; include the Guard status command in it yourself if desired, or select `-EnableStatusLine` during a fresh installation when no line exists.
+
+## Independent QA for programming
+
+The dedicated `efficiency-qa` reviewer checks the original request and all agreed requirements against final code, project architecture, error paths, security and actual test evidence. It must identify omitted scope, placeholders, hidden deferrals, hardcoded mock results and weakened tests. The implementer fixes findings and requests a fresh review. Every requirement needs evidence; unknown/failed checks or unresolved findings prevent approval. This supplements rather than replaces project-specific QA.
+
+Register the full scope with `qa.py begin --project <root> --session <hook-supplied-id> --requirements <JSON-array-file>`. Use `amend` to add requirements and `status` to inspect the result. The skill guides Claude through registration and reviewer invocation. Approval is recorded only from a matching observed reviewer lifecycle, never from a parent-side approval command. Edits and changed Git snapshots invalidate approval. [Complete QA workflow and limits](skill/references/qa-workflow.md).
+
+Missing QA at Stop requests one corrective continuation per change generation. It deliberately avoids an infinite stop loop if permissions or user decisions block progress; stopping after that does not imply approval. The status remains unapproved, and Claude must report incomplete work. This is a workflow guard, not a proof of arbitrary correctness or a tamper-proof boundary. The reviewer consumes normal model usage; it is not a free deterministic test runner.
+
+## In-place upgrade
+
+Close Claude Code sessions, keep the current installation on, and run from the new extracted package or checkout:
+
+```powershell
+python .\setup_guard.py upgrade
+```
+
+Use `--claude-home <path>` for a custom location. Upgrade preserves configuration and history, backs up affected files, replaces only recognized unchanged package files and Guard-owned hooks/instructions, and refuses modified or colliding user files. Restart Claude Code afterward. The new on/off controls do not require any further installation.
 
 Version 0.8.0 includes pluggable resource admission, shared build slots, per-project quality measurements and unconditional QA protection. [Download the installation package](https://github.com/bryanvanrijn/claude-efficiency-guard/releases/download/v0.8.0/claude-efficiency-guard-0.8.0.zip), extract it completely and run the installer from the extracted folder. Alternatively, use the repository checkout:
 
@@ -171,6 +206,7 @@ The optional skill also covers model advice, targeted file reading, test decisio
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| `enabled` | true | Master switch, managed with control.py on/off |
 | `context_warning_percent` | 75 | High-context threshold |
 | `agent_warning_count` | 4 | Threshold for a QA-preservation reminder; never an agent limit |
 | `max_notices_per_session` | 6 | Limit on ordinary notices |
@@ -187,7 +223,7 @@ Token values are supplied snapshots, not independently measured savings or compl
 
 ## Upgrading and uninstalling
 
-There is no automatic upgrade command. For an older installation, close Claude Code, save custom configuration and handovers, and run `uninstall.ps1` from the **old** package. Move any remaining `~/.claude/efficiency` and `~/.claude/skills/claude-efficiency-guard` directories to a safe backup location outside their original paths before reinstalling. The installer refuses to overwrite them. Restore only desired configuration values and handovers, without replacing new program files with old copies.
+Prefer the in-place upgrade command above. If an old or customized installation cannot be reconciled, close Claude Code and retain a backup before using the old package's uninstaller. Never restore old program files over a new installation. Use on/off for a temporary pause; uninstall is only for removal.
 
 To uninstall, open PowerShell in the saved package folder:
 

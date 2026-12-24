@@ -5,6 +5,7 @@ __pycache__/
 .env.*
 metrics/
 quality/
+qa-gate/
 resource-state/
 handover/
 efficiency-backups/

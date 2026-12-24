@@ -1,9 +1,13 @@
 ---
 name: claude-efficiency-guard
-description: Monitor efficiency and per-project quality in Claude Code; record QA findings, escaped bugs and actual rework, prepare reports and handovers, or advise on context, tests and agent use.
+description: Guard programming completeness with independent QA, monitor efficiency and project quality, manage on/off/status, and prepare evidence-based reports and handovers in Claude Code.
 ---
 
 Support the current task without weakening security, project instructions or necessary verification. Hooks provide local signals, not proof that a task is complete or that tests are unnecessary.
+
+For on/off/status, use `python ~/.claude/efficiency/control.py off`, `on` or `status` (expand the actual user directory on Windows). These are explicit user actions, never automatic efficiency decisions. Off preserves installation, settings and history. Restart Claude Code to discard already loaded instructions and reload skill/agent discovery. If this skill remains in an existing session after off, do not run its automatic guidance, QA, measurements or handovers. Do not disable other project QA requirements. Check the installed control state before acting on a stale skill activation.
+
+For programming, read [references/qa-workflow.md](references/qa-workflow.md). Register all agreed requirements before implementation, update scope additively when the user adds requirements, and invoke the dedicated `efficiency-qa` reviewer on the final implementation with the original request, agreements and actual test evidence. Fix findings and rerun independent QA; a parent-agent claim, a handover or an Agent count is not approval. Never mark incomplete, blocked or unverified work done. Do not replace project-mandated QA.
 
 For container starts and builds, honor enabled Resource Guard adapters and global slots. Use one direct foreground operation; do not hide it in a script, alias, shell chain or background task to bypass admission. Read [references/resource-guard.md](references/resource-guard.md) when capacity is denied or adapter configuration is needed. Wait or arrange approved capacity; never omit QA to fit a resource budget. Never automatically stop, resize or remove someone else's containers, volumes or processes.
 

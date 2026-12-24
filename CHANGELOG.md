@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 - 2026-12-24
+
+- Add reversible on/off/status controls, parked skill/reviewer discovery, immediate hook no-op when off, retained history/configuration and an explicit ON/OFF status icon.
+- Add a dedicated independent QA agent, complete requirement registration, additive scope updates, structured reviewer reports, review invalidation on source/scope changes and truthful pending/passed/blocked/stale states. Missing QA requests a bounded corrective continuation; never claim an unverified task complete.
+- Add backed-up in-place upgrades preserving user configuration and refusing modified managed code or conflicting files.
+- Document semantic, snapshot, permission and stop-loop limits; preserve existing project QA roles and checks.
+
 ## 0.8.0 - 2026-12-22
 
 - Publish resource adapters and quality measurements in the installation package. Add a shared version identifier, installer manifest version and `--version` to local command-line tools.
